@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react';
 import { Group, User } from '@/types';
 import Header from '@/components/Header';
 import GroupCard from '@/components/GroupCard';
+import GroupDetailPage from '@/components/GroupDetailPage';
 import AITripPredictor from '@/components/AITripPredictor';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -19,6 +20,7 @@ const Index = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [showAIPredictor, setShowAIPredictor] = useState(false);
   const [showCreateGroup, setShowCreateGroup] = useState(false);
+  const [selectedGroup, setSelectedGroup] = useState<Group | null>(null);
   const [newGroup, setNewGroup] = useState({
     name: '',
     description: '',
@@ -134,6 +136,17 @@ const Index = () => {
     return balances[groupId] || 0;
   };
 
+  // Show group detail page if a group is selected
+  if (selectedGroup) {
+    return (
+      <GroupDetailPage
+        group={selectedGroup}
+        onBack={() => setSelectedGroup(null)}
+        currentUserId={selectedGroup.members[0]?.id}
+      />
+    );
+  }
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-background via-background to-muted/30">
       <Header 
@@ -150,7 +163,7 @@ const Index = () => {
                   <TrendingUp className="h-10 w-10 text-white" />
                 </div>
                 <h1 className="text-4xl font-bold text-primary-gradient">
-                  Welcome to SplitSmart
+                  Welcome to Fairshare
                 </h1>
                 <p className="text-xl text-muted-foreground max-w-lg mx-auto">
                   The intelligent way to split trip expenses with AI-powered predictions and smart settlements
@@ -243,10 +256,7 @@ const Index = () => {
                   group={group}
                   balance={getGroupBalance(group.id)}
                   onSelect={(group) => {
-                    toast({
-                      title: "Group selected",
-                      description: `Opening ${group.name}...`,
-                    });
+                    setSelectedGroup(group);
                   }}
                 />
               ))}
