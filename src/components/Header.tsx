@@ -18,7 +18,7 @@ const Header: React.FC<HeaderProps> = ({ onCreateGroup, onOpenAIPredictor }) => 
               <TrendingUp className="h-6 w-6 text-white" />
             </div>
             <div>
-              <h1 className="text-xl font-bold text-primary-gradient">SplitSmart</h1>
+              <h1 className="text-xl font-bold text-primary-gradient">Fairshare</h1>
               <p className="text-sm text-muted-foreground">AI-Powered Trip Expense Splitter</p>
             </div>
           </div>
