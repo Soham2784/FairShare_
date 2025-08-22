@@ -4,11 +4,14 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { ArrowLeft, Plus, Users, Receipt, BarChart3, Settings, Calendar } from 'lucide-react';
+import { ArrowLeft, Plus, Users, Receipt, BarChart3, Settings, Calendar, Target, TrendingUp, Brain } from 'lucide-react';
 import { Group, Expense, Balance, User } from '@/types';
 import ExpenseForm from './ExpenseForm';
 import ExpenseList from './ExpenseList';
 import SettlementView from './SettlementView';
+import BudgetMonitor from './BudgetMonitor';
+import AnalyticsDashboard from './AnalyticsDashboard';
+import AITripPredictor from './AITripPredictor';
 import { SettlementOptimizer } from '@/utils/settlementOptimizer';
 import { useToast } from '@/hooks/use-toast';
 import { format } from 'date-fns';
@@ -28,6 +31,7 @@ const GroupDetailPage: React.FC<GroupDetailPageProps> = ({
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [balances, setBalances] = useState<Balance[]>([]);
   const [showExpenseForm, setShowExpenseForm] = useState(false);
+  const [showAIPredictor, setShowAIPredictor] = useState(false);
   const [activeTab, setActiveTab] = useState('expenses');
 
   // Mock expense data for demo
@@ -68,6 +72,30 @@ const GroupDetailPage: React.FC<GroupDetailPageProps> = ({
         splitBetween: group.members.map(m => m.id),
         date: new Date('2024-01-15'),
         createdAt: new Date('2024-01-15')
+      },
+      {
+        id: '4',
+        groupId: group.id,
+        description: 'Museum Tickets',
+        amount: 120.00,
+        currency: 'USD',
+        category: 'entertainment',
+        paidBy: group.members[2]?.id || '',
+        splitBetween: group.members.map(m => m.id),
+        date: new Date('2024-01-17'),
+        createdAt: new Date('2024-01-17')
+      },
+      {
+        id: '5',
+        groupId: group.id,
+        description: 'Local Market Shopping',
+        amount: 85.75,
+        currency: 'USD',
+        category: 'shopping',
+        paidBy: group.members[1]?.id || '',
+        splitBetween: group.members.map(m => m.id),
+        date: new Date('2024-01-19'),
+        createdAt: new Date('2024-01-19')
       }
     ];
     
@@ -131,13 +159,23 @@ const GroupDetailPage: React.FC<GroupDetailPageProps> = ({
                 <p className="text-muted-foreground">{group.description}</p>
               </div>
             </div>
-            <Button
-              onClick={() => setShowExpenseForm(true)}
-              className="bg-primary-gradient hover:opacity-90 shadow-glow"
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              Add Expense
-            </Button>
+            <div className="flex space-x-2">
+              <Button
+                onClick={() => setShowExpenseForm(true)}
+                className="bg-primary-gradient hover:opacity-90 shadow-glow"
+              >
+                <Plus className="h-4 w-4 mr-2" />
+                Add Expense
+              </Button>
+              <Button 
+                variant="outline" 
+                onClick={() => setShowAIPredictor(true)}
+                className="hidden sm:inline-flex hover:bg-ai-primary/10 hover:border-ai-primary/50"
+              >
+                <Brain className="h-4 w-4 mr-2" />
+                AI Predictor
+              </Button>
+            </div>
           </div>
         </div>
       </div>
@@ -233,14 +271,26 @@ const GroupDetailPage: React.FC<GroupDetailPageProps> = ({
 
         {/* Main Content Tabs */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-          <TabsList className="grid w-full grid-cols-2">
+          <TabsList className="grid w-full grid-cols-5">
             <TabsTrigger value="expenses" className="flex items-center space-x-2">
               <Receipt className="h-4 w-4" />
-              <span>Expenses ({expenses.length})</span>
+              <span className="hidden sm:inline">Expenses</span>
             </TabsTrigger>
             <TabsTrigger value="settlements" className="flex items-center space-x-2">
               <BarChart3 className="h-4 w-4" />
-              <span>Settlements</span>
+              <span className="hidden sm:inline">Settlements</span>
+            </TabsTrigger>
+            <TabsTrigger value="budget" className="flex items-center space-x-2">
+              <Target className="h-4 w-4" />
+              <span className="hidden sm:inline">Budget</span>
+            </TabsTrigger>
+            <TabsTrigger value="analytics" className="flex items-center space-x-2">
+              <TrendingUp className="h-4 w-4" />
+              <span className="hidden sm:inline">Analytics</span>
+            </TabsTrigger>
+            <TabsTrigger value="predictions" className="flex items-center space-x-2">
+              <Brain className="h-4 w-4" />
+              <span className="hidden sm:inline">AI</span>
             </TabsTrigger>
           </TabsList>
 
@@ -260,6 +310,31 @@ const GroupDetailPage: React.FC<GroupDetailPageProps> = ({
               onSettleUp={handleSettleUp}
             />
           </TabsContent>
+
+          <TabsContent value="budget" className="space-y-4">
+            <BudgetMonitor group={group} expenses={expenses} />
+          </TabsContent>
+
+          <TabsContent value="analytics" className="space-y-4">
+            <AnalyticsDashboard group={group} expenses={expenses} />
+          </TabsContent>
+
+          <TabsContent value="predictions" className="space-y-4">
+            <div className="text-center py-8">
+              <Brain className="h-16 w-16 mx-auto text-ai-primary mb-4 animate-pulse-ai" />
+              <h3 className="text-2xl font-bold mb-2">AI Trip Predictions</h3>
+              <p className="text-muted-foreground mb-6 max-w-md mx-auto">
+                Use AI to predict your trip costs based on destination, group size, and planned activities
+              </p>
+              <Button 
+                onClick={() => setShowAIPredictor(true)}
+                className="bg-ai-gradient hover:opacity-90 shadow-ai-glow"
+              >
+                <Brain className="h-4 w-4 mr-2" />
+                Open AI Predictor
+              </Button>
+            </div>
+          </TabsContent>
         </Tabs>
       </div>
 
@@ -272,6 +347,11 @@ const GroupDetailPage: React.FC<GroupDetailPageProps> = ({
         members={group.members}
         currentUserId={currentUserId}
       />
+
+      {/* AI Trip Predictor */}
+      {showAIPredictor && (
+        <AITripPredictor onClose={() => setShowAIPredictor(false)} />
+      )}
     </div>
   );
 };
