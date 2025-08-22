@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { ArrowLeft, Plus, Users, Receipt, BarChart3, Settings, Calendar, Target, TrendingUp, Brain } from 'lucide-react';
+import { ArrowLeft, Plus, Users, Receipt, BarChart3, Settings, Calendar, Target, TrendingUp, Brain, Globe, Camera, Trophy } from 'lucide-react';
 import { Group, Expense, Balance, User } from '@/types';
 import ExpenseForm from './ExpenseForm';
 import ExpenseList from './ExpenseList';
@@ -12,6 +12,9 @@ import SettlementView from './SettlementView';
 import BudgetMonitor from './BudgetMonitor';
 import AnalyticsDashboard from './AnalyticsDashboard';
 import AITripPredictor from './AITripPredictor';
+import CurrencyConverter from './CurrencyConverter';
+import ReceiptScanner from './ReceiptScanner';
+import GamificationSystem from './GamificationSystem';
 import { SettlementOptimizer } from '@/utils/settlementOptimizer';
 import { useToast } from '@/hooks/use-toast';
 import { format } from 'date-fns';
@@ -32,6 +35,7 @@ const GroupDetailPage: React.FC<GroupDetailPageProps> = ({
   const [balances, setBalances] = useState<Balance[]>([]);
   const [showExpenseForm, setShowExpenseForm] = useState(false);
   const [showAIPredictor, setShowAIPredictor] = useState(false);
+  const [showReceiptScanner, setShowReceiptScanner] = useState(false);
   const [activeTab, setActiveTab] = useState('expenses');
 
   // Mock expense data for demo
@@ -169,8 +173,16 @@ const GroupDetailPage: React.FC<GroupDetailPageProps> = ({
               </Button>
               <Button 
                 variant="outline" 
+                onClick={() => setShowReceiptScanner(true)}
+                className="hidden sm:inline-flex hover:bg-indigo-50"
+              >
+                <Camera className="h-4 w-4 mr-2" />
+                Scan Receipt
+              </Button>
+              <Button 
+                variant="outline" 
                 onClick={() => setShowAIPredictor(true)}
-                className="hidden sm:inline-flex hover:bg-ai-primary/10 hover:border-ai-primary/50"
+                className="hidden lg:inline-flex hover:bg-ai-primary/10 hover:border-ai-primary/50"
               >
                 <Brain className="h-4 w-4 mr-2" />
                 AI Predictor
@@ -271,7 +283,7 @@ const GroupDetailPage: React.FC<GroupDetailPageProps> = ({
 
         {/* Main Content Tabs */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-          <TabsList className="grid w-full grid-cols-5">
+          <TabsList className="grid w-full grid-cols-6">
             <TabsTrigger value="expenses" className="flex items-center space-x-2">
               <Receipt className="h-4 w-4" />
               <span className="hidden sm:inline">Expenses</span>
@@ -288,9 +300,13 @@ const GroupDetailPage: React.FC<GroupDetailPageProps> = ({
               <TrendingUp className="h-4 w-4" />
               <span className="hidden sm:inline">Analytics</span>
             </TabsTrigger>
-            <TabsTrigger value="predictions" className="flex items-center space-x-2">
-              <Brain className="h-4 w-4" />
-              <span className="hidden sm:inline">AI</span>
+            <TabsTrigger value="currency" className="flex items-center space-x-2">
+              <Globe className="h-4 w-4" />
+              <span className="hidden sm:inline">Currency</span>
+            </TabsTrigger>
+            <TabsTrigger value="achievements" className="flex items-center space-x-2">
+              <Trophy className="h-4 w-4" />
+              <span className="hidden sm:inline">Rewards</span>
             </TabsTrigger>
           </TabsList>
 
@@ -319,21 +335,16 @@ const GroupDetailPage: React.FC<GroupDetailPageProps> = ({
             <AnalyticsDashboard group={group} expenses={expenses} />
           </TabsContent>
 
-          <TabsContent value="predictions" className="space-y-4">
-            <div className="text-center py-8">
-              <Brain className="h-16 w-16 mx-auto text-ai-primary mb-4 animate-pulse-ai" />
-              <h3 className="text-2xl font-bold mb-2">AI Trip Predictions</h3>
-              <p className="text-muted-foreground mb-6 max-w-md mx-auto">
-                Use AI to predict your trip costs based on destination, group size, and planned activities
-              </p>
-              <Button 
-                onClick={() => setShowAIPredictor(true)}
-                className="bg-ai-gradient hover:opacity-90 shadow-ai-glow"
-              >
-                <Brain className="h-4 w-4 mr-2" />
-                Open AI Predictor
-              </Button>
-            </div>
+          <TabsContent value="currency" className="space-y-4">
+            <CurrencyConverter />
+          </TabsContent>
+
+          <TabsContent value="achievements" className="space-y-4">
+            <GamificationSystem 
+              user={group.members.find(m => m.id === currentUserId) || group.members[0]}
+              groups={[group]}
+              expenses={expenses}
+            />
           </TabsContent>
         </Tabs>
       </div>
@@ -347,6 +358,17 @@ const GroupDetailPage: React.FC<GroupDetailPageProps> = ({
         members={group.members}
         currentUserId={currentUserId}
       />
+
+      {/* Receipt Scanner */}
+      {showReceiptScanner && (
+        <ReceiptScanner
+          onExpenseDetected={(expenseData) => {
+            // Pre-fill expense form with scanned data
+            setShowExpenseForm(true);
+          }}
+          onClose={() => setShowReceiptScanner(false)}
+        />
+      )}
 
       {/* AI Trip Predictor */}
       {showAIPredictor && (
