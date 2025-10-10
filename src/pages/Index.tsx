@@ -1,5 +1,5 @@
-
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Group, User } from '@/types';
 import Header from '@/components/Header';
 import GroupCard from '@/components/GroupCard';
@@ -7,64 +7,111 @@ import GroupDetailPage from '@/components/GroupDetailPage';
 import AITripPredictor from '@/components/AITripPredictor';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Badge } from '@/components/ui/badge';
-import { PlusCircle, Search, Brain, TrendingUp, Users, DollarSign, Star } from 'lucide-react';
+import { PlusCircle, Search, Brain, TrendingUp, Users, DollarSign, Star, LogOut, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { useAuth } from '@/hooks/useAuth';
+import { supabase } from '@/integrations/supabase/client';
 
 const Index = () => {
   const { toast } = useToast();
+  const navigate = useNavigate();
+  const { user, loading: authLoading, signOut } = useAuth();
   const [groups, setGroups] = useState<Group[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [showAIPredictor, setShowAIPredictor] = useState(false);
   const [showCreateGroup, setShowCreateGroup] = useState(false);
   const [selectedGroup, setSelectedGroup] = useState<Group | null>(null);
+  const [loading, setLoading] = useState(true);
   const [newGroup, setNewGroup] = useState({
     name: '',
     description: '',
     members: ['']
   });
 
-  // Mock data for demo
+  // Redirect to auth if not logged in
   useEffect(() => {
-    const mockGroups: Group[] = [
-      {
-        id: '1',
-        name: 'Thailand Adventure 2024',
-        description: 'Epic beach and adventure trip with college friends',
-        members: [
-          { id: '1', name: 'John Doe' },
-          { id: '2', name: 'Sarah Wilson' },
-          { id: '3', name: 'Mike Chen' },
-          { id: '4', name: 'Emma Davis' }
-        ],
-        createdAt: new Date('2024-01-15'),
-        updatedAt: new Date('2024-01-20'),
-        totalExpenses: 2850.75,
-        currency: 'USD'
-      },
-      {
-        id: '2',
-        name: 'NYC Food Tour',
-        description: 'Weekend food exploration in Manhattan',
-        members: [
-          { id: '1', name: 'John Doe' },
-          { id: '5', name: 'Alex Johnson' },
-          { id: '6', name: 'Lisa Brown' }
-        ],
-        createdAt: new Date('2024-02-01'),
-        updatedAt: new Date('2024-02-03'),
-        totalExpenses: 680.50,
-        currency: 'USD'
-      }
-    ];
-    setGroups(mockGroups);
-  }, []);
+    if (!authLoading && !user) {
+      navigate('/auth');
+    }
+  }, [user, authLoading, navigate]);
 
-  const handleCreateGroup = () => {
-    if (!newGroup.name) {
+  // Fetch groups from database
+  useEffect(() => {
+    if (user) {
+      fetchGroups();
+    }
+  }, [user]);
+
+  const fetchGroups = async () => {
+    try {
+      setLoading(true);
+      // @ts-ignore - Types will be generated after migration
+      const { data: groupsData, error: groupsError } = await supabase
+        .from('groups')
+        .select(`
+          *,
+          group_members!inner(
+            profiles(id, name, email, avatar)
+          )
+        `)
+        .order('created_at', { ascending: false });
+
+      if (groupsError) throw groupsError;
+
+      // Transform database data to app format
+      const transformedGroups: Group[] = await Promise.all((groupsData || []).map(async (group: any) => {
+        // Get all members for this group
+        // @ts-ignore - Types will be generated after migration
+        const { data: membersData } = await supabase
+          .from('group_members')
+          .select('profiles(id, name, email, avatar)')
+          .eq('group_id', group.id);
+
+        const members: User[] = (membersData || []).map((m: any) => ({
+          id: m.profiles.id,
+          name: m.profiles.name,
+          email: m.profiles.email,
+          avatar: m.profiles.avatar
+        }));
+
+        // Get total expenses for this group
+        // @ts-ignore - Types will be generated after migration
+        const { data: expensesData } = await supabase
+          .from('expenses')
+          .select('amount')
+          .eq('group_id', group.id);
+
+        const totalExpenses = (expensesData || []).reduce((sum: number, exp: any) => sum + Number(exp.amount), 0);
+
+        return {
+          id: group.id,
+          name: group.name,
+          description: group.description,
+          members,
+          createdAt: new Date(group.created_at),
+          updatedAt: new Date(group.updated_at),
+          totalExpenses,
+          currency: group.currency
+        };
+      }));
+
+      setGroups(transformedGroups);
+    } catch (error: any) {
+      toast({
+        title: "Error loading groups",
+        description: error.message,
+        variant: "destructive"
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCreateGroup = async () => {
+    if (!newGroup.name || !user) {
       toast({
         title: "Group name required",
         description: "Please enter a name for your group",
@@ -73,30 +120,50 @@ const Index = () => {
       return;
     }
 
-    const group: Group = {
-      id: Date.now().toString(),
-      name: newGroup.name,
-      description: newGroup.description,
-      members: newGroup.members
-        .filter(name => name.trim())
-        .map((name, index) => ({
-          id: `user-${Date.now()}-${index}`,
-          name: name.trim()
-        })),
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      totalExpenses: 0,
-      currency: 'USD'
-    };
+    try {
+      // Create group
+      // @ts-ignore - Types will be generated after migration
+      const { data: groupData, error: groupError } = await supabase
+        .from('groups')
+        .insert({
+          name: newGroup.name,
+          description: newGroup.description,
+          currency: 'USD',
+          created_by: user.id
+        })
+        .select()
+        .single();
 
-    setGroups(prev => [group, ...prev]);
-    setNewGroup({ name: '', description: '', members: [''] });
-    setShowCreateGroup(false);
-    
-    toast({
-      title: "Group created!",
-      description: `"${group.name}" has been created successfully`,
-    });
+      if (groupError || !groupData) throw groupError || new Error('Failed to create group');
+
+      // Add current user as a member
+      // @ts-ignore - Types will be generated after migration
+      const { error: memberError } = await supabase
+        .from('group_members')
+        .insert({
+          group_id: groupData.id,
+          user_id: user.id
+        });
+
+      if (memberError) throw memberError;
+
+      setNewGroup({ name: '', description: '', members: [''] });
+      setShowCreateGroup(false);
+      
+      toast({
+        title: "Group created!",
+        description: `"${groupData.name}" has been created successfully`,
+      });
+
+      // Refresh groups list
+      fetchGroups();
+    } catch (error: any) {
+      toast({
+        title: "Error creating group",
+        description: error.message,
+        variant: "destructive"
+      });
+    }
   };
 
   const addMemberField = () => {
@@ -127,22 +194,30 @@ const Index = () => {
     group.description?.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  // Mock balances for demo
-  const getGroupBalance = (groupId: string) => {
-    const balances: { [key: string]: number } = {
-      '1': -45.25,
-      '2': 23.50
-    };
-    return balances[groupId] || 0;
+  const handleSignOut = async () => {
+    await signOut();
+    navigate('/auth');
   };
+
+  // Show loading state
+  if (authLoading || loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
 
   // Show group detail page if a group is selected
   if (selectedGroup) {
     return (
       <GroupDetailPage
         group={selectedGroup}
-        onBack={() => setSelectedGroup(null)}
-        currentUserId={selectedGroup.members[0]?.id}
+        onBack={() => {
+          setSelectedGroup(null);
+          fetchGroups(); // Refresh groups when going back
+        }}
+        currentUserId={user?.id}
       />
     );
   }
@@ -155,6 +230,13 @@ const Index = () => {
       />
 
       <main className="container mx-auto px-4 py-8">
+        <div className="flex justify-end mb-4">
+          <Button variant="outline" onClick={handleSignOut}>
+            <LogOut className="h-4 w-4 mr-2" />
+            Sign Out
+          </Button>
+        </div>
+
         {groups.length === 0 ? (
           <div className="text-center py-16 animate-fade-in">
             <div className="max-w-2xl mx-auto space-y-8">
@@ -163,7 +245,7 @@ const Index = () => {
                   <TrendingUp className="h-10 w-10 text-white" />
                 </div>
                 <h1 className="text-4xl font-bold text-primary-gradient">
-                  Welcome to Fairshare
+                  Welcome to TripSplit
                 </h1>
                 <p className="text-xl text-muted-foreground max-w-lg mx-auto">
                   The intelligent way to split trip expenses with AI-powered predictions and smart settlements
@@ -254,7 +336,7 @@ const Index = () => {
                 <GroupCard
                   key={group.id}
                   group={group}
-                  balance={getGroupBalance(group.id)}
+                  balance={0}
                   onSelect={(group) => {
                     setSelectedGroup(group);
                   }}
@@ -304,37 +386,6 @@ const Index = () => {
                 onChange={(e) => setNewGroup(prev => ({ ...prev, description: e.target.value }))}
                 rows={2}
               />
-            </div>
-
-            <div className="space-y-2">
-              <Label>Group Members</Label>
-              {newGroup.members.map((member, index) => (
-                <div key={index} className="flex items-center space-x-2">
-                  <Input
-                    placeholder="Member name"
-                    value={member}
-                    onChange={(e) => updateMember(index, e.target.value)}
-                  />
-                  {newGroup.members.length > 1 && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => removeMember(index)}
-                    >
-                      Remove
-                    </Button>
-                  )}
-                </div>
-              ))}
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={addMemberField}
-                className="w-full"
-              >
-                <PlusCircle className="h-4 w-4 mr-2" />
-                Add Member
-              </Button>
             </div>
 
             <div className="flex justify-end space-x-2 pt-4">

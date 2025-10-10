@@ -22,6 +22,7 @@ import { useToast } from '@/hooks/use-toast';
 interface BudgetMonitorProps {
   group: Group;
   expenses: Expense[];
+  groupId: string;
 }
 
 interface BudgetAlert {
@@ -30,7 +31,7 @@ interface BudgetAlert {
   suggestion?: string;
 }
 
-const BudgetMonitor: React.FC<BudgetMonitorProps> = ({ group, expenses }) => {
+const BudgetMonitor: React.FC<BudgetMonitorProps> = ({ group, expenses, groupId }) => {
   const { toast } = useToast();
   const [budget, setBudget] = useState<number>(0);
   const [showBudgetForm, setShowBudgetForm] = useState(false);
@@ -120,7 +121,7 @@ const BudgetMonitor: React.FC<BudgetMonitorProps> = ({ group, expenses }) => {
     updateAlerts();
   }, [budget, totalSpent, budgetProgress]);
 
-  const handleSetBudget = () => {
+  const handleSetBudget = async () => {
     if (budget <= 0) {
       toast({
         title: "Invalid Budget",
@@ -130,11 +131,29 @@ const BudgetMonitor: React.FC<BudgetMonitorProps> = ({ group, expenses }) => {
       return;
     }
 
-    setShowBudgetForm(false);
-    toast({
-      title: "Budget Set Successfully",
-      description: `Budget of $${budget.toLocaleString()} has been set for ${group.name}`,
-    });
+    try {
+      // @ts-ignore
+      const { error } = await supabase
+        .from('group_budgets')
+        .upsert({
+          group_id: groupId,
+          budget_amount: budget
+        });
+
+      if (error) throw error;
+
+      setShowBudgetForm(false);
+      toast({
+        title: "Budget Set Successfully",
+        description: `Budget of $${budget.toLocaleString()} has been set for ${group.name}`,
+      });
+    } catch (error: any) {
+      toast({
+        title: "Error setting budget",
+        description: error.message,
+        variant: "destructive"
+      });
+    }
   };
 
   const formatCurrency = (amount: number) => {
