@@ -92,9 +92,9 @@ const Index = () => {
           description: group.description,
           members,
           createdAt: new Date(group.created_at),
-          updatedAt: new Date(group.updated_at),
+          updatedAt: new Date(group.created_at),
           totalExpenses,
-          currency: group.currency
+          currency: 'USD'
         };
       }));
 
@@ -128,7 +128,6 @@ const Index = () => {
         .insert({
           name: newGroup.name,
           description: newGroup.description,
-          currency: 'USD',
           created_by: user.id
         })
         .select()
@@ -142,7 +141,9 @@ const Index = () => {
         .from('group_members')
         .insert({
           group_id: groupData.id,
-          user_id: user.id
+          user_id: user.id,
+          name: user.email?.split('@')[0] || 'User',
+          email: user.email
         });
 
       if (memberError) throw memberError;
