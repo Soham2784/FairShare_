@@ -56,18 +56,27 @@ const GroupDetailPage: React.FC<GroupDetailPageProps> = ({
 
       if (error) throw error;
 
-      const transformedExpenses: Expense[] = (data || []).map((exp: any) => ({
-        id: exp.id,
-        groupId: exp.group_id,
-        description: exp.description,
-        amount: Number(exp.amount),
-        currency: exp.currency,
-        category: exp.category,
-        paidBy: exp.paid_by,
-        splitBetween: [], // Will fetch from expense_splits
-        date: new Date(exp.date),
-        createdAt: new Date(exp.created_at),
-        receipt: exp.receipt
+      // Fetch expense splits for each expense
+      const transformedExpenses: Expense[] = await Promise.all((data || []).map(async (exp: any) => {
+        // @ts-ignore
+        const { data: splitsData } = await supabase
+          .from('expense_splits')
+          .select('user_id')
+          .eq('expense_id', exp.id);
+
+        return {
+          id: exp.id,
+          groupId: exp.group_id,
+          description: exp.description,
+          amount: Number(exp.amount),
+          currency: exp.currency,
+          category: exp.category,
+          paidBy: exp.paid_by,
+          splitBetween: splitsData?.map((split: any) => split.user_id) || [],
+          date: new Date(exp.date),
+          createdAt: new Date(exp.created_at),
+          receipt: exp.receipt
+        };
       }));
 
       setExpenses(transformedExpenses);

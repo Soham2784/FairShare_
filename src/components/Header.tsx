@@ -5,10 +5,11 @@ import { PlusCircle, Brain, Users, TrendingUp } from 'lucide-react';
 
 interface HeaderProps {
   onCreateGroup: () => void;
+  onJoinGroup: () => void;
   onOpenAIPredictor: () => void;
 }
 
-const Header: React.FC<HeaderProps> = ({ onCreateGroup, onOpenAIPredictor }) => {
+const Header: React.FC<HeaderProps> = ({ onCreateGroup, onJoinGroup, onOpenAIPredictor }) => {
   return (
     <header className="bg-card border-b border-border/50 shadow-sm">
       <div className="container mx-auto px-4 py-4">
@@ -31,6 +32,15 @@ const Header: React.FC<HeaderProps> = ({ onCreateGroup, onOpenAIPredictor }) => 
             >
               <Brain className="h-4 w-4" />
               <span>AI Predictor</span>
+            </Button>
+            
+            <Button
+              variant="outline"
+              onClick={onJoinGroup}
+              className="hidden sm:inline-flex items-center space-x-2 hover:bg-primary/10 hover:border-primary/50 hover:text-primary transition-colors"
+            >
+              <Users className="h-4 w-4" />
+              <span>Join Group</span>
             </Button>
             
             <Button

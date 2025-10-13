@@ -80,14 +80,27 @@ export class SettlementOptimizer {
     
     // Process each expense
     expenses.forEach(expense => {
+      // Skip expenses with no splits or invalid data
+      if (!expense.splitBetween || expense.splitBetween.length === 0) {
+        console.warn(`Expense ${expense.id} has no splits, skipping`);
+        return;
+      }
+      
+      if (!expense.amount || expense.amount <= 0) {
+        console.warn(`Expense ${expense.id} has invalid amount, skipping`);
+        return;
+      }
+      
       const splitAmount = expense.amount / expense.splitBetween.length;
       
-      // Add to payer's balance (they are owed)
+      // Add to payer's balance (they are owed the full amount)
       balanceMap[expense.paidBy] += expense.amount;
       
-      // Subtract from each participant's balance (they owe)
+      // Subtract from each participant's balance (they owe their share)
       expense.splitBetween.forEach((userId: string) => {
-        balanceMap[userId] -= splitAmount;
+        if (balanceMap.hasOwnProperty(userId)) {
+          balanceMap[userId] -= splitAmount;
+        }
       });
     });
     

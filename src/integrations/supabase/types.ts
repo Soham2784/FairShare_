@@ -176,6 +176,9 @@ export type Database = {
           description: string | null
           id: string
           name: string
+          invite_code: string | null
+          invite_enabled: boolean | null
+          invite_expires_at: string | null
         }
         Insert: {
           created_at?: string
@@ -183,6 +186,9 @@ export type Database = {
           description?: string | null
           id?: string
           name: string
+          invite_code?: string | null
+          invite_enabled?: boolean | null
+          invite_expires_at?: string | null
         }
         Update: {
           created_at?: string
@@ -190,6 +196,9 @@ export type Database = {
           description?: string | null
           id?: string
           name?: string
+          invite_code?: string | null
+          invite_enabled?: boolean | null
+          invite_expires_at?: string | null
         }
         Relationships: []
       }
@@ -228,6 +237,18 @@ export type Database = {
       is_group_member: {
         Args: { _group_id: string; _user_id: string }
         Returns: boolean
+      }
+      generate_invite_code: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      generate_group_invite_code: {
+        Args: { group_id_param: string }
+        Returns: string
+      }
+      join_group_by_invite_code: {
+        Args: { invite_code_param: string; user_name: string; user_email: string | null }
+        Returns: { success: boolean; error?: string; group_id?: string; group_name?: string }
       }
     }
     Enums: {

@@ -68,7 +68,9 @@ const ExpenseList: React.FC<ExpenseListProps> = ({
         .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
         .map((expense) => {
           const paidByUser = memberMap.get(expense.paidBy);
-          const splitPerPerson = expense.amount / expense.splitBetween.length;
+          const splitPerPerson = expense.splitBetween.length > 0 
+            ? expense.amount / expense.splitBetween.length 
+            : 0;
 
           return (
             <Card key={expense.id} className="hover:shadow-md transition-shadow">
@@ -99,7 +101,9 @@ const ExpenseList: React.FC<ExpenseListProps> = ({
                       ${expense.amount.toFixed(2)}
                     </div>
                     <div className="text-sm text-muted-foreground">
-                      ${splitPerPerson.toFixed(2)} per person
+                      {expense.splitBetween.length > 0 
+                        ? `$${splitPerPerson.toFixed(2)} per person` 
+                        : 'Not split'}
                     </div>
                   </div>
                 </div>
@@ -141,20 +145,22 @@ const ExpenseList: React.FC<ExpenseListProps> = ({
                 </div>
 
                 {/* Split Between Details */}
-                <div className="mt-3 pt-3 border-t">
-                  <div className="flex flex-wrap gap-2">
-                    {expense.splitBetween.map((memberId) => {
-                      const member = memberMap.get(memberId);
-                      if (!member) return null;
-                      
-                      return (
-                        <Badge key={memberId} variant="secondary" className="text-xs">
-                          {member.name}: ${splitPerPerson.toFixed(2)}
-                        </Badge>
-                      );
-                    })}
+                {expense.splitBetween.length > 0 && (
+                  <div className="mt-3 pt-3 border-t">
+                    <div className="flex flex-wrap gap-2">
+                      {expense.splitBetween.map((memberId) => {
+                        const member = memberMap.get(memberId);
+                        if (!member) return null;
+                        
+                        return (
+                          <Badge key={memberId} variant="secondary" className="text-xs">
+                            {member.name}: ${splitPerPerson.toFixed(2)}
+                          </Badge>
+                        );
+                      })}
+                    </div>
                   </div>
-                </div>
+                )}
               </CardContent>
             </Card>
           );

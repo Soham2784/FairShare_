@@ -15,6 +15,10 @@ export interface Group {
   updatedAt: Date;
   totalExpenses: number;
   currency: string;
+  createdBy?: string;
+  inviteCode?: string;
+  inviteEnabled?: boolean;
+  inviteExpiresAt?: Date;
 }
 
 export interface Expense {

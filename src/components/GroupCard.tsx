@@ -3,16 +3,21 @@ import React from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Users, DollarSign, Calendar, MoreHorizontal } from 'lucide-react';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { Users, DollarSign, Calendar, MoreHorizontal, Trash2, Copy } from 'lucide-react';
 import { Group } from '@/types';
+import { useToast } from '@/hooks/use-toast';
 
 interface GroupCardProps {
   group: Group;
   balance: number;
   onSelect: (group: Group) => void;
+  onDelete?: (groupId: string) => void;
+  currentUserId?: string;
 }
 
-const GroupCard: React.FC<GroupCardProps> = ({ group, balance, onSelect }) => {
+const GroupCard: React.FC<GroupCardProps> = ({ group, balance, onSelect, onDelete, currentUserId }) => {
+  const { toast } = useToast();
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
@@ -32,6 +37,26 @@ const GroupCard: React.FC<GroupCardProps> = ({ group, balance, onSelect }) => {
     return 'All settled up!';
   };
 
+  const handleCopyInviteCode = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (group.inviteCode) {
+      navigator.clipboard.writeText(group.inviteCode);
+      toast({
+        title: "Invite code copied!",
+        description: `Invite code ${group.inviteCode} has been copied to clipboard`,
+      });
+    }
+  };
+
+  const handleDeleteGroup = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (onDelete) {
+      onDelete(group.id);
+    }
+  };
+
+  const isGroupCreator = currentUserId && group.createdBy === currentUserId;
+
   return (
     <Card 
       className="group cursor-pointer transition-all duration-300 hover:shadow-lg hover:shadow-primary/10 hover:-translate-y-1 animate-scale-in"
@@ -49,9 +74,27 @@ const GroupCard: React.FC<GroupCardProps> = ({ group, balance, onSelect }) => {
               </p>
             )}
           </div>
-          <Button variant="ghost" size="sm" className="opacity-0 group-hover:opacity-100 transition-opacity">
-            <MoreHorizontal className="h-4 w-4" />
-          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="sm" className="opacity-0 group-hover:opacity-100 transition-opacity" onClick={(e) => e.stopPropagation()}>
+                <MoreHorizontal className="h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {group.inviteCode && (
+                <DropdownMenuItem onClick={handleCopyInviteCode}>
+                  <Copy className="h-4 w-4 mr-2" />
+                  Copy Invite Code ({group.inviteCode})
+                </DropdownMenuItem>
+              )}
+              {isGroupCreator && onDelete && (
+                <DropdownMenuItem onClick={handleDeleteGroup} className="text-destructive">
+                  <Trash2 className="h-4 w-4 mr-2" />
+                  Delete Group
+                </DropdownMenuItem>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </CardHeader>
       
