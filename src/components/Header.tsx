@@ -2,6 +2,7 @@
 import React from 'react';
 import { Button } from '@/components/ui/button';
 import { PlusCircle, Brain, Users, TrendingUp } from 'lucide-react';
+import { useAuth } from '@/hooks/useAuth';
 
 interface HeaderProps {
   onCreateGroup: () => void;
@@ -10,6 +11,7 @@ interface HeaderProps {
 }
 
 const Header: React.FC<HeaderProps> = ({ onCreateGroup, onJoinGroup, onOpenAIPredictor }) => {
+  const { user, signOut } = useAuth();
   return (
     <header className="bg-card border-b border-border/50 shadow-sm">
       <div className="container mx-auto px-4 py-4">
@@ -20,7 +22,6 @@ const Header: React.FC<HeaderProps> = ({ onCreateGroup, onJoinGroup, onOpenAIPre
             </div>
             <div>
               <h1 className="text-xl font-bold text-primary-gradient">Fairshare</h1>
-              <p className="text-sm text-muted-foreground">AI-Powered Trip Expense Splitter</p>
             </div>
           </div>
           
@@ -50,6 +51,17 @@ const Header: React.FC<HeaderProps> = ({ onCreateGroup, onJoinGroup, onOpenAIPre
               <PlusCircle className="h-4 w-4 mr-2" />
               New Group
             </Button>
+
+            {user && (
+              <Button
+                variant="ghost"
+                onClick={signOut}
+                className="ml-2"
+                title="Sign out"
+              >
+                Sign Out
+              </Button>
+            )}
           </div>
         </div>
       </div>

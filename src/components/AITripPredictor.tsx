@@ -1,395 +1,270 @@
-
 import React, { useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Badge } from '@/components/ui/badge';
-import { Brain, TrendingUp, DollarSign, Users, Calendar, MapPin, Lightbulb, Loader2 } from 'lucide-react';
+import { Loader2, Brain, IndianRupee, Utensils, Plane, Home, Package } from 'lucide-react';
 import { TripPredictionInput, AITripPrediction } from '@/types';
 
 interface AITripPredictorProps {
   onClose: () => void;
 }
 
+const defaultInput: TripPredictionInput = {
+  numberOfPeople: 2,
+  destination: '',
+  duration: 5,
+  activities: [],
+  demographics: {
+    averageAge: 25,
+    genderMix: 'mixed',
+  },
+};
+
+function generateRecommendations(input: TripPredictionInput): string[] {
+  const recs: string[] = [];
+  if (input.numberOfPeople >= 4) recs.push('Consider group discounts for activities and transport.');
+  if (input.duration > 7) recs.push('Weekly rentals may be cheaper than nightly stays.');
+  if (input.demographics.averageAge < 26) recs.push('Look for student/youth discounts where available.');
+  if (!recs.length) recs.push('Book in advance for better prices and availability.');
+  return recs;
+}
+
 const AITripPredictor: React.FC<AITripPredictorProps> = ({ onClose }) => {
-  const [input, setInput] = useState<TripPredictionInput>({
-    numberOfPeople: 4,
-    destination: '',
-    duration: 7,
-    activities: [],
-    demographics: {
-      averageAge: 25,
-      genderMix: 'mixed'
-    }
-  });
-  
+  const [input, setInput] = useState<TripPredictionInput>(defaultInput);
   const [prediction, setPrediction] = useState<AITripPrediction | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-
-  const activityOptions = [
-    'Sightseeing', 'Adventure Sports', 'Beach/Pool', 'Museums', 'Nightlife',
-    'Shopping', 'Food Tours', 'Nature/Hiking', 'Cultural Events', 'Relaxation'
-  ];
-
-  const popularDestinations = [
-    'New York, USA', 'Paris, France', 'Tokyo, Japan', 'London, UK', 'Dubai, UAE',
-    'Bangkok, Thailand', 'Rome, Italy', 'Barcelona, Spain', 'Amsterdam, Netherlands', 'Sydney, Australia'
-  ];
+  // Hardcoded current location to use during analysis (no geolocation)
+  const HARDCODED_CURRENT_LOCATION = 'Mumbai, India';
 
   const generatePrediction = async () => {
+    if (!input.destination) {
+      alert('Please select a destination first!');
+      return;
+    }
+
     setIsLoading(true);
-    
-    // Simulate AI processing
-    await new Promise(resolve => setTimeout(resolve, 2000));
-    
-    // Mock AI prediction based on inputs
-    const basePerDay = getBaseCostPerDay(input.destination);
-    const activityMultiplier = getActivityMultiplier(input.activities);
-    const groupSizeDiscount = Math.max(0.8, 1 - (input.numberOfPeople - 1) * 0.05);
-    
-    const dailyCost = basePerDay * activityMultiplier * groupSizeDiscount;
-    const totalCost = dailyCost * input.duration * input.numberOfPeople;
-    
-    const mockPrediction: AITripPrediction = {
-      totalCost,
-      perPersonCost: totalCost / input.numberOfPeople,
-      breakdown: {
-        accommodation: totalCost * 0.35,
-        food: totalCost * 0.30,
-        transport: totalCost * 0.15,
-        entertainment: totalCost * 0.12,
-        shopping: totalCost * 0.06,
-        other: totalCost * 0.02
-      },
-      confidence: Math.random() * 0.3 + 0.7, // 70-100%
-      recommendations: generateRecommendations(input)
-    };
-    
-    setPrediction(mockPrediction);
-    setIsLoading(false);
-  };
+    setPrediction(null);
 
-  const getBaseCostPerDay = (destination: string): number => {
-    const costs: { [key: string]: number } = {
-      'new york': 200,
-      'paris': 150,
-      'tokyo': 180,
-      'london': 170,
-      'dubai': 160,
-      'bangkok': 80,
-      'rome': 130,
-      'barcelona': 120,
-      'amsterdam': 140,
-      'sydney': 160
-    };
-    
-    const key = destination.toLowerCase().split(',')[0];
-    return costs[key] || 100;
-  };
+    try {
+      const response = await fetch('http://127.0.0.1:8000/predict', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          destination: input.destination.split(',')[0],
+          days: input.duration,
+          travel_way: 'flight',
+          people: input.numberOfPeople,
+          avg_age: input.demographics.averageAge,
+          gender: input.demographics.genderMix,
+          // Provide the user's current location as a hardcoded value for backend context
+          current_location: HARDCODED_CURRENT_LOCATION,
+        }),
+      });
 
-  const getActivityMultiplier = (activities: string[]): number => {
-    const expensiveActivities = ['Adventure Sports', 'Nightlife', 'Shopping'];
-    const expensiveCount = activities.filter(a => expensiveActivities.includes(a)).length;
-    return 1 + (expensiveCount * 0.2);
-  };
+      if (!response.ok) {
+        throw new Error(`Server responded with ${response.status}`);
+      }
 
-  const generateRecommendations = (input: TripPredictionInput): string[] => {
-    const recommendations = [];
-    
-    if (input.numberOfPeople >= 6) {
-      recommendations.push('Consider booking group accommodations for better rates');
+      const result = await response.json();
+      if (result?.error) throw new Error(result.error);
+
+      // Convert from USD to INR (backend returns USD, we display INR)
+      const USD_TO_INR = 83.0;
+      const totalCostUSD = Number(result.predicted_total_cost);
+      const totalCost = totalCostUSD * USD_TO_INR;
+      const perPersonCost = totalCost / input.numberOfPeople;
+
+      // Derive a user-friendly breakdown the way you asked (Food, Travel, Accommodation, Essentials)
+      // Heuristic: adjust by trip duration and group size a bit
+      const base = {
+        accommodation: 0.38, // stays dominate
+        food: 0.28,
+        transport: 0.22, // inter/intra city travel
+        entertainment: 0.07,
+        shopping: 0.03,
+        other: 0.02,
+      };
+
+      const longTripBoost = Math.min(0.06, Math.max(0, (input.duration - 7) * 0.005));
+      const groupSizeDiscount = Math.min(0.05, Math.max(0, (input.numberOfPeople - 2) * 0.01));
+      // Longer trips: accommodation+food slightly up, transport slightly down (amortized)
+      base.accommodation += longTripBoost;
+      base.food += longTripBoost / 2;
+      base.transport -= longTripBoost;
+      // Bigger groups: per-person transport/entertainment can be optimized
+      base.transport -= groupSizeDiscount / 2;
+      base.entertainment -= groupSizeDiscount / 3;
+      // Re-normalize to 1
+      const sum = Object.values(base).reduce((a, b) => a + b, 0);
+      Object.keys(base).forEach((k) => { (base as any)[k] = (base as any)[k] / sum; });
+
+      const predictionData: AITripPrediction = {
+        totalCost,
+        perPersonCost,
+        breakdown: {
+          accommodation: totalCost * base.accommodation,
+          food: totalCost * base.food,
+          transport: totalCost * base.transport,
+          entertainment: totalCost * base.entertainment,
+          shopping: totalCost * base.shopping,
+          other: totalCost * base.other,
+        },
+        confidence: 0.9,
+        recommendations: generateRecommendations(input),
+      };
+
+      setPrediction(predictionData);
+    } catch (error: any) {
+      console.error('Prediction error:', error);
+      alert(error?.message || 'Failed to get prediction. Ensure backend is running.');
+    } finally {
+      setIsLoading(false);
     }
-    
-    if (input.activities.includes('Shopping')) {
-      recommendations.push('Set aside 15-20% of budget for shopping and souvenirs');
-    }
-    
-    if (input.duration > 10) {
-      recommendations.push('Book accommodations with kitchen facilities to save on food costs');
-    }
-    
-    recommendations.push('Use public transport and group travel cards for savings');
-    recommendations.push('Book activities in advance for early bird discounts');
-    
-    return recommendations;
-  };
-
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: 'USD',
-    }).format(amount);
   };
 
   return (
-    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-      <Card className="w-full max-w-4xl max-h-[90vh] overflow-y-auto animate-scale-in">
-        <CardHeader className="bg-ai-gradient text-white relative overflow-hidden">
-          <div className="absolute inset-0 bg-black/20"></div>
-          <div className="relative z-10">
-            <CardTitle className="flex items-center space-x-3 text-xl">
-              <Brain className="h-6 w-6 animate-pulse-ai" />
-              <span>AI Trip Expense Predictor</span>
-            </CardTitle>
-            <p className="text-white/90 mt-2">
-              Get smart predictions for your trip expenses based on destination, group size, and activities
-            </p>
-          </div>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+      <Card className="w-full max-w-2xl">
+        <CardHeader>
+          <CardTitle>AI Trip Cost Predictor</CardTitle>
         </CardHeader>
-        
-        <CardContent className="p-6 space-y-6">
-          {!prediction ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="destination" className="flex items-center space-x-2">
-                    <MapPin className="h-4 w-4" />
-                    <span>Destination</span>
-                  </Label>
-                  <Select value={input.destination} onValueChange={(value) => setInput(prev => ({ ...prev, destination: value }))}>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select destination" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {popularDestinations.map(dest => (
-                        <SelectItem key={dest} value={dest}>{dest}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="people" className="flex items-center space-x-2">
-                      <Users className="h-4 w-4" />
-                      <span>People</span>
-                    </Label>
-                    <Input
-                      id="people"
-                      type="number"
-                      min="1"
-                      max="20"
-                      value={input.numberOfPeople}
-                      onChange={(e) => setInput(prev => ({ ...prev, numberOfPeople: parseInt(e.target.value) || 1 }))}
-                    />
-                  </div>
-                  
-                  <div className="space-y-2">
-                    <Label htmlFor="duration" className="flex items-center space-x-2">
-                      <Calendar className="h-4 w-4" />
-                      <span>Days</span>
-                    </Label>
-                    <Input
-                      id="duration"
-                      type="number"
-                      min="1"
-                      max="365"
-                      value={input.duration}
-                      onChange={(e) => setInput(prev => ({ ...prev, duration: parseInt(e.target.value) || 1 }))}
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <Label>Demographics</Label>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="age">Average Age</Label>
-                      <Input
-                        id="age"
-                        type="number"
-                        min="18"
-                        max="80"
-                        value={input.demographics.averageAge}
-                        onChange={(e) => setInput(prev => ({ 
-                          ...prev, 
-                          demographics: { ...prev.demographics, averageAge: parseInt(e.target.value) || 25 }
-                        }))}
-                      />
-                    </div>
-                    
-                    <div className="space-y-2">
-                      <Label>Group Mix</Label>
-                      <Select 
-                        value={input.demographics.genderMix} 
-                        onValueChange={(value: 'mixed' | 'male' | 'female') => 
-                          setInput(prev => ({ 
-                            ...prev, 
-                            demographics: { ...prev.demographics, genderMix: value }
-                          }))
-                        }
-                      >
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="mixed">Mixed</SelectItem>
-                          <SelectItem value="male">Mostly Male</SelectItem>
-                          <SelectItem value="female">Mostly Female</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="space-y-4">
-                <div className="space-y-2">
-                  <Label>Planned Activities</Label>
-                  <div className="grid grid-cols-2 gap-2">
-                    {activityOptions.map(activity => (
-                      <Badge
-                        key={activity}
-                        variant={input.activities.includes(activity) ? "default" : "outline"}
-                        className="cursor-pointer justify-center p-2 hover:bg-primary/10 transition-colors"
-                        onClick={() => {
-                          setInput(prev => ({
-                            ...prev,
-                            activities: prev.activities.includes(activity)
-                              ? prev.activities.filter(a => a !== activity)
-                              : [...prev.activities, activity]
-                          }));
-                        }}
-                      >
-                        {activity}
-                      </Badge>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="budget">Budget Limit (Optional)</Label>
-                  <Input
-                    id="budget"
-                    type="number"
-                    placeholder="Enter max budget..."
-                    value={input.budget || ''}
-                    onChange={(e) => setInput(prev => ({ ...prev, budget: e.target.value ? parseInt(e.target.value) : undefined }))}
-                  />
-                </div>
+        <CardContent>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="destination">Destination</Label>
+              <Input
+                id="destination"
+                placeholder="e.g., Paris, France"
+                value={input.destination}
+                onChange={(e) => setInput((p) => ({ ...p, destination: e.target.value }))}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="duration">Duration (days)</Label>
+              <Input
+                id="duration"
+                type="number"
+                min={1}
+                value={input.duration}
+                onChange={(e) => setInput((p) => ({ ...p, duration: Number(e.target.value || 0) }))}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="people">Number of people</Label>
+              <Input
+                id="people"
+                type="number"
+                min={1}
+                value={input.numberOfPeople}
+                onChange={(e) => setInput((p) => ({ ...p, numberOfPeople: Number(e.target.value || 0) }))}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="age">Average age</Label>
+              <Input
+                id="age"
+                type="number"
+                min={1}
+                value={input.demographics.averageAge}
+                onChange={(e) => setInput((p) => ({ ...p, demographics: { ...p.demographics, averageAge: Number(e.target.value || 0) } }))}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Gender mix</Label>
+              <Select
+                value={input.demographics.genderMix}
+                onValueChange={(v) => setInput((p) => ({ ...p, demographics: { ...p.demographics, genderMix: v as 'mixed' | 'male' | 'female' } }))}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="mixed">Mixed</SelectItem>
+                  <SelectItem value="male">Male</SelectItem>
+                  <SelectItem value="female">Female</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1 sm:col-span-2">
+              <div className="text-sm text-muted-foreground">
+                Using current location: <span className="font-medium">{HARDCODED_CURRENT_LOCATION}</span>
               </div>
             </div>
-          ) : (
-            <div className="space-y-6">
-              <div className="text-center space-y-2">
-                <h3 className="text-2xl font-bold text-ai-gradient">Trip Cost Prediction</h3>
-                <p className="text-muted-foreground">
-                  Based on {input.numberOfPeople} people visiting {input.destination} for {input.duration} days
-                </p>
+          </div>
+
+          {prediction && (
+            <div className="mt-6 space-y-4">
+              <div>
+                <div className="text-sm text-muted-foreground">Estimated total</div>
+                <div className="text-2xl font-bold flex items-center gap-2"><IndianRupee className="h-5 w-5" />₹{prediction.totalCost.toFixed(2)}</div>
+                <div className="text-muted-foreground">Per person: ₹{prediction.perPersonCost.toFixed(2)}</div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <Card className="bg-gradient-to-br from-green-50 to-green-100 border-green-200">
-                  <CardContent className="p-4 text-center">
-                    <DollarSign className="h-8 w-8 mx-auto text-green-600 mb-2" />
-                    <div className="text-2xl font-bold text-green-700">
-                      {formatCurrency(prediction.totalCost)}
-                    </div>
-                    <p className="text-sm text-green-600">Total Trip Cost</p>
-                  </CardContent>
-                </Card>
-
-                <Card className="bg-gradient-to-br from-blue-50 to-blue-100 border-blue-200">
-                  <CardContent className="p-4 text-center">
-                    <Users className="h-8 w-8 mx-auto text-blue-600 mb-2" />
-                    <div className="text-2xl font-bold text-blue-700">
-                      {formatCurrency(prediction.perPersonCost)}
-                    </div>
-                    <p className="text-sm text-blue-600">Per Person</p>
-                  </CardContent>
-                </Card>
-
-                <Card className="bg-gradient-to-br from-purple-50 to-purple-100 border-purple-200">
-                  <CardContent className="p-4 text-center">
-                    <TrendingUp className="h-8 w-8 mx-auto text-purple-600 mb-2" />
-                    <div className="text-2xl font-bold text-purple-700">
-                      {Math.round(prediction.confidence * 100)}%
-                    </div>
-                    <p className="text-sm text-purple-600">Confidence</p>
-                  </CardContent>
-                </Card>
+              {/* Breakdown tiles */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <BreakdownTile
+                  icon={<Home className="h-4 w-4" />}
+                  title="Accommodation"
+                  amount={prediction.breakdown.accommodation}
+                  total={prediction.totalCost}
+                  barClass="bg-blue-600"
+                />
+                <BreakdownTile
+                  icon={<Utensils className="h-4 w-4" />}
+                  title="Food"
+                  amount={prediction.breakdown.food}
+                  total={prediction.totalCost}
+                  barClass="bg-emerald-600"
+                />
+                <BreakdownTile
+                  icon={<Plane className="h-4 w-4" />}
+                  title="Travel"
+                  amount={prediction.breakdown.transport}
+                  total={prediction.totalCost}
+                  barClass="bg-indigo-600"
+                />
+                <BreakdownTile
+                  icon={<Package className="h-4 w-4" />}
+                  title="Essentials"
+                  amount={prediction.breakdown.entertainment + prediction.breakdown.shopping + prediction.breakdown.other}
+                  total={prediction.totalCost}
+                  barClass="bg-amber-600"
+                />
               </div>
-
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center space-x-2">
-                    <TrendingUp className="h-5 w-5" />
-                    <span>Cost Breakdown</span>
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-3">
-                    {Object.entries(prediction.breakdown).map(([category, amount]) => (
-                      <div key={category} className="flex items-center justify-between">
-                        <div className="flex items-center space-x-2">
-                          <div className={`w-3 h-3 rounded-full expense-${category}`}></div>
-                          <span className="capitalize font-medium">{category}</span>
-                        </div>
-                        <span className="font-semibold">{formatCurrency(amount)}</span>
-                      </div>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card className="bg-gradient-to-r from-amber-50 to-orange-50 border-amber-200">
-                <CardHeader>
-                  <CardTitle className="flex items-center space-x-2 text-amber-700">
-                    <Lightbulb className="h-5 w-5" />
-                    <span>AI Recommendations</span>
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <ul className="space-y-2">
-                    {prediction.recommendations.map((rec, index) => (
-                      <li key={index} className="flex items-start space-x-2 text-amber-700">
-                        <div className="w-1.5 h-1.5 bg-amber-500 rounded-full mt-2 flex-shrink-0"></div>
-                        <span className="text-sm">{rec}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </CardContent>
-              </Card>
             </div>
           )}
 
-          <div className="flex justify-end space-x-3 pt-4 border-t">
-            <Button variant="outline" onClick={onClose}>
-              Close
+          <div className="flex justify-end gap-2 mt-6 border-t pt-4">
+            <Button variant="outline" onClick={onClose}>Close</Button>
+            <Button onClick={generatePrediction} disabled={!input.destination || isLoading} className="bg-ai-gradient hover:opacity-90">
+              {isLoading ? (<><Loader2 className="h-4 w-4 mr-2 animate-spin"/>Analyzing...</>) : (<><Brain className="h-4 w-4 mr-2"/>Generate Prediction</>)}
             </Button>
-            {!prediction ? (
-              <Button 
-                onClick={generatePrediction} 
-                disabled={!input.destination || isLoading}
-                className="bg-ai-gradient hover:opacity-90 shadow-ai-glow"
-              >
-                {isLoading ? (
-                  <>
-                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                    Analyzing...
-                  </>
-                ) : (
-                  <>
-                    <Brain className="h-4 w-4 mr-2" />
-                    Generate Prediction
-                  </>
-                )}
-              </Button>
-            ) : (
-              <Button 
-                onClick={() => setPrediction(null)}
-                className="bg-primary-gradient hover:opacity-90"
-              >
-                New Prediction
-              </Button>
-            )}
           </div>
         </CardContent>
       </Card>
     </div>
   );
 };
+
+function BreakdownTile({ icon, title, amount, total, barClass }: { icon: React.ReactNode; title: string; amount: number; total: number; barClass: string; }) {
+  const pct = total > 0 ? Math.round((amount / total) * 100) : 0;
+  return (
+    <div className="border rounded-md p-3">
+      <div className="flex items-center justify-between mb-1">
+        <div className="flex items-center gap-2 font-medium">
+          {icon}
+          <span>{title}</span>
+        </div>
+        <div>₹{amount.toFixed(2)}</div>
+      </div>
+      <div className="h-2 w-full bg-muted rounded">
+        <div className={`h-2 rounded ${barClass}`} style={{ width: `${pct}%` }} />
+      </div>
+      <div className="text-xs text-muted-foreground mt-1">{pct}% of total</div>
+    </div>
+  );
+}
 
 export default AITripPredictor;

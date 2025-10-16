@@ -14,15 +14,21 @@ import {
   Brain,
   DollarSign,
   Lightbulb,
-  CheckCircle
+  CheckCircle,
+  Mail,
+  Bell,
+  History
 } from 'lucide-react';
 import { Group, Expense } from '@/types';
+import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
+import { useAuth } from '@/hooks/useAuth';
 
 interface BudgetMonitorProps {
   group: Group;
   expenses: Expense[];
   groupId: string;
+  formatAmount?: (amountUsd: number) => string;
 }
 
 interface BudgetAlert {
@@ -31,11 +37,24 @@ interface BudgetAlert {
   suggestion?: string;
 }
 
-const BudgetMonitor: React.FC<BudgetMonitorProps> = ({ group, expenses, groupId }) => {
+interface BudgetAlertLog {
+  id: string;
+  alert_type: string;
+  percentage_used: number;
+  sent_at: string;
+  user_email: string;
+}
+
+const BudgetMonitor: React.FC<BudgetMonitorProps> = ({ group, expenses, groupId, formatAmount }) => {
   const { toast } = useToast();
+  const { user } = useAuth();
   const [budget, setBudget] = useState<number>(0);
   const [showBudgetForm, setShowBudgetForm] = useState(false);
   const [alerts, setAlerts] = useState<BudgetAlert[]>([]);
+  const [alertLogs, setAlertLogs] = useState<BudgetAlertLog[]>([]);
+  const [showAlertHistory, setShowAlertHistory] = useState(false);
+  const [emailNotificationsEnabled, setEmailNotificationsEnabled] = useState(true);
+  const [sendingAlert, setSendingAlert] = useState(false);
 
   const totalSpent = expenses.reduce((sum, expense) => sum + expense.amount, 0);
   const budgetProgress = budget > 0 ? (totalSpent / budget) * 100 : 0;
@@ -119,7 +138,148 @@ const BudgetMonitor: React.FC<BudgetMonitorProps> = ({ group, expenses, groupId 
 
   useEffect(() => {
     updateAlerts();
+    loadBudgetFromDB();
+    loadAlertLogs();
+    loadEmailPreference();
   }, [budget, totalSpent, budgetProgress]);
+
+  const loadBudgetFromDB = async () => {
+    try {
+      // @ts-ignore
+      const { data, error } = await supabase
+        .from('group_budgets')
+        .select('amount')
+        .eq('group_id', groupId)
+        .single();
+
+      if (data && !error) {
+        setBudget(data.amount);
+      }
+    } catch (error) {
+      console.error('Error loading budget:', error);
+    }
+  };
+
+  const loadAlertLogs = async () => {
+    try {
+      // @ts-ignore
+      const { data, error } = await supabase
+        .from('budget_alert_logs')
+        .select('*')
+        .eq('group_id', groupId)
+        .order('sent_at', { ascending: false })
+        .limit(10);
+
+      if (data && !error) {
+        setAlertLogs(data);
+      }
+    } catch (error) {
+      console.error('Error loading alert logs:', error);
+    }
+  };
+
+  const loadEmailPreference = async () => {
+    if (!user) return;
+    try {
+      // @ts-ignore
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('email_notifications_enabled')
+        .eq('id', user.id)
+        .single();
+
+      if (data && !error) {
+        setEmailNotificationsEnabled(data.email_notifications_enabled ?? true);
+      }
+    } catch (error) {
+      console.error('Error loading email preference:', error);
+    }
+  };
+
+  const toggleEmailNotifications = async () => {
+    if (!user) return;
+    try {
+      const newValue = !emailNotificationsEnabled;
+      // @ts-ignore
+      const { error } = await supabase
+        .from('profiles')
+        .update({ email_notifications_enabled: newValue })
+        .eq('id', user.id);
+
+      if (!error) {
+        setEmailNotificationsEnabled(newValue);
+        toast({
+          title: newValue ? "Email Notifications Enabled" : "Email Notifications Disabled",
+          description: newValue 
+            ? "You'll receive email alerts when budget thresholds are reached"
+            : "You won't receive email alerts for this group",
+        });
+      }
+    } catch (error: any) {
+      toast({
+        title: "Error updating preference",
+        description: error.message,
+        variant: "destructive"
+      });
+    }
+  };
+
+  const sendTestAlert = async () => {
+    if (!user?.email) {
+      toast({
+        title: "Error",
+        description: "User email not found",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    setSendingAlert(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      
+      const response = await fetch(
+        `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/send-budget-alert`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${session?.access_token}`,
+          },
+          body: JSON.stringify({
+            groupId: groupId,
+            groupName: group.name,
+            userEmail: user.email,
+            userName: user.user_metadata?.full_name || 'User',
+            budgetAmount: budget,
+            currentSpent: totalSpent,
+            percentageUsed: budgetProgress,
+            currency: 'INR'
+          }),
+        }
+      );
+
+      const result = await response.json();
+
+      if (result.success) {
+        toast({
+          title: "Alert Sent!",
+          description: `Budget alert email sent to ${user.email}`,
+        });
+        loadAlertLogs();
+      } else {
+        throw new Error(result.error || 'Failed to send alert');
+      }
+    } catch (error: any) {
+      toast({
+        title: "Error sending alert",
+        description: error.message,
+        variant: "destructive"
+      });
+    } finally {
+      setSendingAlert(false);
+    }
+  };
 
   const handleSetBudget = async () => {
     if (budget <= 0) {
@@ -137,7 +297,8 @@ const BudgetMonitor: React.FC<BudgetMonitorProps> = ({ group, expenses, groupId 
         .from('group_budgets')
         .upsert({
           group_id: groupId,
-          budget_amount: budget
+          amount: budget,
+          currency: 'INR'
         });
 
       if (error) throw error;
@@ -157,10 +318,10 @@ const BudgetMonitor: React.FC<BudgetMonitorProps> = ({ group, expenses, groupId 
   };
 
   const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: 'USD',
-    }).format(amount);
+    if (formatAmount) return formatAmount(amount);
+    // Database stores USD, convert to INR for display
+    const inr = amount * 83.0;
+    return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(inr);
   };
 
   const getProgressColor = () => {
@@ -319,6 +480,101 @@ const BudgetMonitor: React.FC<BudgetMonitorProps> = ({ group, expenses, groupId 
             </Alert>
           ))}
         </div>
+      )}
+
+      {/* Email Notifications Card */}
+      {budget > 0 && (
+        <Card className="border-primary/20">
+          <CardHeader>
+            <CardTitle className="flex items-center justify-between">
+              <div className="flex items-center space-x-2">
+                <Mail className="h-5 w-5 text-primary" />
+                <span>Email Notifications</span>
+              </div>
+              <Badge variant={emailNotificationsEnabled ? "default" : "secondary"}>
+                {emailNotificationsEnabled ? "Enabled" : "Disabled"}
+              </Badge>
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex items-center justify-between">
+              <div className="space-y-1">
+                <p className="text-sm font-medium">Budget Alert Emails</p>
+                <p className="text-xs text-muted-foreground">
+                  Get notified when spending reaches 90% of budget
+                </p>
+              </div>
+              <Button
+                variant={emailNotificationsEnabled ? "default" : "outline"}
+                size="sm"
+                onClick={toggleEmailNotifications}
+              >
+                <Bell className="h-4 w-4 mr-2" />
+                {emailNotificationsEnabled ? "Enabled" : "Enable"}
+              </Button>
+            </div>
+
+            {emailNotificationsEnabled && budgetProgress >= 80 && (
+              <div className="pt-4 border-t">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={sendTestAlert}
+                  disabled={sendingAlert}
+                  className="w-full"
+                >
+                  <Mail className="h-4 w-4 mr-2" />
+                  {sendingAlert ? 'Sending...' : 'Send Test Alert'}
+                </Button>
+              </div>
+            )}
+
+            {alertLogs.length > 0 && (
+              <div className="pt-4 border-t">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setShowAlertHistory(!showAlertHistory)}
+                  className="w-full"
+                >
+                  <History className="h-4 w-4 mr-2" />
+                  {showAlertHistory ? 'Hide' : 'View'} Alert History
+                </Button>
+
+                {showAlertHistory && (
+                  <div className="mt-4 space-y-2">
+                    {alertLogs.map((log) => (
+                      <div
+                        key={log.id}
+                        className="flex items-center justify-between p-3 bg-muted rounded-lg text-sm"
+                      >
+                        <div className="flex items-center space-x-2">
+                          <Badge
+                            variant={
+                              log.alert_type === 'exceeded'
+                                ? 'destructive'
+                                : log.alert_type === 'critical'
+                                ? 'default'
+                                : 'secondary'
+                            }
+                          >
+                            {log.alert_type}
+                          </Badge>
+                          <span className="text-muted-foreground">
+                            {log.percentage_used.toFixed(1)}% used
+                          </span>
+                        </div>
+                        <span className="text-xs text-muted-foreground">
+                          {new Date(log.sent_at).toLocaleDateString()}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </CardContent>
+        </Card>
       )}
 
       {/* AI Cost-Cutting Suggestions */}

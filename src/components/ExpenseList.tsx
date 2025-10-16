@@ -1,9 +1,11 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Trash2, Receipt, Calendar, Users } from 'lucide-react';
+import { Switch } from '@/components/ui/switch';
+import { Label as UiLabel } from '@/components/ui/label';
 import { Expense, User } from '@/types';
 import { format } from 'date-fns';
 
@@ -12,13 +14,17 @@ interface ExpenseListProps {
   members: User[];
   onDeleteExpense?: (expenseId: string) => void;
   currentUserId?: string;
+  formatAmount?: (amountUsd: number) => string;
+  hideLocalCurrencyToggle?: boolean;
 }
 
 const ExpenseList: React.FC<ExpenseListProps> = ({
   expenses,
   members,
   onDeleteExpense,
-  currentUserId
+  currentUserId,
+  formatAmount,
+  hideLocalCurrencyToggle
 }) => {
   const memberMap = new Map(members.map(m => [m.id, m]));
 
@@ -46,6 +52,14 @@ const ExpenseList: React.FC<ExpenseListProps> = ({
     return colors[category as keyof typeof colors] || 'bg-gray-100 text-gray-800 border-gray-200';
   };
 
+  const [showINR, setShowINR] = useState(false);
+  const internalFormatAmount = (amountUsd: number) => {
+    // Database stores USD, convert to INR for display
+    const inr = amountUsd * 83.0;
+    return `₹${inr.toFixed(2)}`;
+  };
+  const effectiveFormat = formatAmount || internalFormatAmount;
+
   if (expenses.length === 0) {
     return (
       <Card>
@@ -64,6 +78,12 @@ const ExpenseList: React.FC<ExpenseListProps> = ({
 
   return (
     <div className="space-y-4">
+      {!hideLocalCurrencyToggle && (
+        <div className="flex items-center justify-end gap-2">
+          <UiLabel htmlFor="toggle-inr" className="text-sm text-muted-foreground">Show in INR</UiLabel>
+          <Switch id="toggle-inr" checked={showINR} onCheckedChange={setShowINR} />
+        </div>
+      )}
       {expenses
         .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
         .map((expense) => {
@@ -98,11 +118,11 @@ const ExpenseList: React.FC<ExpenseListProps> = ({
                   </div>
                   <div className="text-right">
                     <div className="text-xl font-bold">
-                      ${expense.amount.toFixed(2)}
+                      {effectiveFormat(expense.amount)}
                     </div>
                     <div className="text-sm text-muted-foreground">
                       {expense.splitBetween.length > 0 
-                        ? `$${splitPerPerson.toFixed(2)} per person` 
+                        ? `${effectiveFormat(splitPerPerson)} per person` 
                         : 'Not split'}
                     </div>
                   </div>
@@ -154,7 +174,7 @@ const ExpenseList: React.FC<ExpenseListProps> = ({
                         
                         return (
                           <Badge key={memberId} variant="secondary" className="text-xs">
-                            {member.name}: ${splitPerPerson.toFixed(2)}
+                            {member.name}: {effectiveFormat(splitPerPerson)}
                           </Badge>
                         );
                       })}

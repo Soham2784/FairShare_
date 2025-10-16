@@ -3,7 +3,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
-import { ArrowRight, CheckCircle, AlertCircle, Users, DollarSign } from 'lucide-react';
+import { ArrowRight, CheckCircle, AlertCircle, Users, IndianRupee } from 'lucide-react';
 import { Balance, Settlement, User } from '@/types';
 import { SettlementOptimizer } from '@/utils/settlementOptimizer';
 
@@ -11,12 +11,14 @@ interface SettlementViewProps {
   balances: Balance[];
   members: User[];
   onSettleUp?: (settlement: Settlement) => void;
+  formatAmount?: (amountUsd: number) => string;
 }
 
 const SettlementView: React.FC<SettlementViewProps> = ({
   balances,
   members,
-  onSettleUp
+  onSettleUp,
+  formatAmount
 }) => {
   const memberMap = new Map(members.map(m => [m.id, m]));
   const settlements = SettlementOptimizer.optimizeSettlements(balances, members);
@@ -47,7 +49,7 @@ const SettlementView: React.FC<SettlementViewProps> = ({
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center space-x-2">
-            <DollarSign className="h-5 w-5" />
+            <IndianRupee className="h-5 w-5" />
             <span>Settlement Summary</span>
           </CardTitle>
           <CardDescription>
@@ -63,7 +65,7 @@ const SettlementView: React.FC<SettlementViewProps> = ({
             </div>
             <div className="text-center p-4 bg-muted/50 rounded-lg">
               <div className="text-2xl font-bold text-green-600">
-                ${Math.abs(balances.reduce((sum, b) => sum + (b.amount > 0 ? b.amount : 0), 0)).toFixed(2)}
+                {formatAmount ? formatAmount(Math.abs(balances.reduce((sum, b) => sum + (b.amount > 0 ? b.amount : 0), 0))) : `₹${(Math.abs(balances.reduce((sum, b) => sum + (b.amount > 0 ? b.amount : 0), 0)) * 83.0).toFixed(2)}`}
               </div>
               <div className="text-sm text-muted-foreground">Total to Settle</div>
             </div>
@@ -117,7 +119,7 @@ const SettlementView: React.FC<SettlementViewProps> = ({
                       variant={isOwed ? 'default' : 'destructive'}
                       className={isOwed ? 'bg-green-600 hover:bg-green-700' : ''}
                     >
-                      {isOwed ? '+' : '-'}${amount.toFixed(2)}
+                      {isOwed ? '+' : '-'}{formatAmount ? formatAmount(amount) : `₹${(amount * 83.0).toFixed(2)}`}
                     </Badge>
                   </div>
                 );
@@ -177,7 +179,7 @@ const SettlementView: React.FC<SettlementViewProps> = ({
 
                       {/* Amount */}
                       <Badge variant="outline" className="ml-4 font-mono">
-                        ${settlement.amount.toFixed(2)}
+                        {formatAmount ? formatAmount(settlement.amount) : `₹${(settlement.amount * 83.0).toFixed(2)}`}
                       </Badge>
                     </div>
 

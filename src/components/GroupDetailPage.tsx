@@ -3,6 +3,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Switch } from '@/components/ui/switch';
+import { Label as UiLabel } from '@/components/ui/label';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { ArrowLeft, Plus, Users, Receipt, BarChart3, Calendar, Target, TrendingUp, Brain, Globe, Camera, Trophy, Loader2 } from 'lucide-react';
 import { Group, Expense, Balance, User } from '@/types';
@@ -39,6 +41,14 @@ const GroupDetailPage: React.FC<GroupDetailPageProps> = ({
   const [showReceiptScanner, setShowReceiptScanner] = useState(false);
   const [activeTab, setActiveTab] = useState('expenses');
   const [loading, setLoading] = useState(true);
+  const [showINR, setShowINR] = useState(true);
+  const usdToInrRate = 83.0;
+
+  const formatAmount = (amountUsd: number) => {
+    if (!showINR) return `$${amountUsd.toFixed(2)}`;
+    const inr = amountUsd * usdToInrRate;
+    return `₹${inr.toFixed(2)}`;
+  };
 
   useEffect(() => {
     fetchExpenses();
@@ -221,7 +231,7 @@ const GroupDetailPage: React.FC<GroupDetailPageProps> = ({
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-sm font-medium text-muted-foreground">Total Expenses</p>
-                  <p className="text-2xl font-bold">${totalExpenses.toFixed(2)}</p>
+                  <p className="text-2xl font-bold">{formatAmount(totalExpenses)}</p>
                 </div>
                 <Receipt className="h-8 w-8 text-muted-foreground" />
               </div>
@@ -234,7 +244,7 @@ const GroupDetailPage: React.FC<GroupDetailPageProps> = ({
                 <div>
                   <p className="text-sm font-medium text-muted-foreground">Your Balance</p>
                   <p className={`text-2xl font-bold ${myBalance >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                    {myBalance >= 0 ? '+' : ''}${myBalance.toFixed(2)}
+                    {myBalance >= 0 ? '+' : ''}{formatAmount(Math.abs(myBalance))}
                   </p>
                 </div>
                 <BarChart3 className="h-8 w-8 text-muted-foreground" />
@@ -268,6 +278,10 @@ const GroupDetailPage: React.FC<GroupDetailPageProps> = ({
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
+          <div className="flex items-center justify-end gap-2">
+            <UiLabel htmlFor="group-toggle-inr" className="text-sm text-muted-foreground">Show in INR</UiLabel>
+            <Switch id="group-toggle-inr" checked={showINR} onCheckedChange={setShowINR} />
+          </div>
           <TabsList className="grid w-full grid-cols-6">
             <TabsTrigger value="expenses">Expenses</TabsTrigger>
             <TabsTrigger value="settlements">Settlements</TabsTrigger>
@@ -283,6 +297,9 @@ const GroupDetailPage: React.FC<GroupDetailPageProps> = ({
               members={group.members}
               onDeleteExpense={handleDeleteExpense}
               currentUserId={currentUserId}
+              // Use group-level currency formatting
+              formatAmount={formatAmount}
+              hideLocalCurrencyToggle
             />
           </TabsContent>
 
@@ -291,15 +308,16 @@ const GroupDetailPage: React.FC<GroupDetailPageProps> = ({
               balances={balances}
               members={group.members}
               onSettleUp={handleSettleUp}
+              formatAmount={formatAmount}
             />
           </TabsContent>
 
           <TabsContent value="budget">
-            <BudgetMonitor group={group} expenses={expenses} groupId={group.id} />
+            <BudgetMonitor group={group} expenses={expenses} groupId={group.id} formatAmount={formatAmount} />
           </TabsContent>
 
           <TabsContent value="analytics">
-            <AnalyticsDashboard group={group} expenses={expenses} />
+            <AnalyticsDashboard group={group} expenses={expenses} formatAmount={formatAmount} />
           </TabsContent>
 
           <TabsContent value="currency">

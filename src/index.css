@@ -3,6 +3,27 @@
 @tailwind components;
 @tailwind utilities;
 
+@keyframes fade-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-fade-in { animation: fade-in 400ms ease-out both; }
+
+/* Page and hero background utilities */
+.page-bg {
+  background-image: url('/bg-page.png'); /* Save your first image as public/bg-page.png */
+  background-size: cover;
+  background-position: center;
+  background-attachment: fixed;
+}
+
+.hero-bg {
+  background-image: url('/bg-hero.png'); /* Save your second image as public/bg-hero.png */
+  background-size: cover;
+  background-position: center;
+}
+
 /* Trip Expense Splitter Design System - Modern Fintech Theme */
 
 @layer base {

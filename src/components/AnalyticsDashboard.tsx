@@ -32,9 +32,10 @@ import { Group, Expense, User } from '@/types';
 interface AnalyticsDashboardProps {
   group: Group;
   expenses: Expense[];
+  formatAmount?: (amountUsd: number) => string;
 }
 
-const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ group, expenses }) => {
+const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ group, expenses, formatAmount }) => {
   const analytics = useMemo(() => {
     // Category spending analysis
     const categoryData = expenses.reduce((acc, expense) => {
@@ -120,10 +121,10 @@ const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({ group, expenses
   ];
 
   const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: 'USD',
-    }).format(amount);
+    if (formatAmount) return formatAmount(amount);
+    // Database stores USD, convert to INR for display
+    const inr = amount * 83.0;
+    return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(inr);
   };
 
   const CustomTooltip = ({ active, payload, label }: any) => {

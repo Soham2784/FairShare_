@@ -364,7 +364,7 @@ const Index = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-background via-background to-muted/30">
+    <div className="min-h-screen page-bg">
       <Header 
         onCreateGroup={() => setShowCreateGroup(true)}
         onJoinGroup={() => setShowJoinGroup(true)}
@@ -372,11 +372,15 @@ const Index = () => {
       />
 
       <main className="w-full max-w-7xl mx-auto px-4 py-8">
-        <div className="flex justify-end mb-6">
-          <Button variant="outline" onClick={handleSignOut}>
-            <LogOut className="h-4 w-4 mr-2" />
-            Sign Out
-          </Button>
+        {/* Decorative hero banner */}
+        <div className="relative overflow-hidden rounded-2xl border hero-bg mb-8">
+          <div className="absolute inset-0 bg-black/30" />
+          <div className="relative px-6 py-10 sm:px-10 sm:py-14 animate-fade-in">
+            <div className="max-w-3xl">
+              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">Split smarter. Share fairly.</h2>
+              <p className="mt-2 text-white/90">Create or join a group to start tracking expenses with seamless settlements.</p>
+            </div>
+          </div>
         </div>
 
         {groups.length === 0 ? (
@@ -436,15 +440,6 @@ const Index = () => {
                   <Users className="h-5 w-5 mr-2" />
                   Join Existing Group
                 </Button>
-                <Button
-                  onClick={() => setShowAIPredictor(true)}
-                  variant="outline"
-                  size="lg"
-                  className="border-ai-primary/50 text-ai-primary hover:bg-ai-primary/10 text-lg px-8 py-6"
-                >
-                  <Brain className="h-5 w-5 mr-2" />
-                  Try AI Predictor
-                </Button>
               </div>
 
               <div className="flex items-center justify-center space-x-1 text-sm text-muted-foreground">
@@ -471,14 +466,6 @@ const Index = () => {
                     className="pl-10 w-64"
                   />
                 </div>
-                <Button
-                  onClick={() => setShowAIPredictor(true)}
-                  variant="outline"
-                  className="hidden sm:inline-flex hover:bg-ai-primary/10 hover:border-ai-primary/50 hover:text-ai-primary"
-                >
-                  <Brain className="h-4 w-4 mr-2" />
-                  AI Predictor
-                </Button>
               </div>
             </div>
 

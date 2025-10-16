@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Checkbox } from '@/components/ui/checkbox';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Receipt, DollarSign, Users, Calendar, Tag } from 'lucide-react';
+import { Receipt, IndianRupee, Users, Calendar, Tag } from 'lucide-react';
 import { Expense, ExpenseCategory, User } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 
@@ -77,10 +77,15 @@ const ExpenseForm: React.FC<ExpenseFormProps> = ({
       return;
     }
 
+    // Convert INR to USD for database storage (database stores USD)
+    const INR_TO_USD = 1 / 83.0;
+    const amountInINR = parseFloat(formData.amount);
+    const amountInUSD = amountInINR * INR_TO_USD;
+
     const expense: Omit<Expense, 'id' | 'createdAt'> = {
       groupId,
       description: formData.description.trim(),
-      amount: parseFloat(formData.amount),
+      amount: amountInUSD,
       currency: 'USD',
       category: formData.category,
       paidBy: formData.paidBy,
@@ -148,8 +153,8 @@ const ExpenseForm: React.FC<ExpenseFormProps> = ({
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label htmlFor="amount" className="flex items-center space-x-2">
-                <DollarSign className="h-4 w-4" />
-                <span>Amount</span>
+                <IndianRupee className="h-4 w-4" />
+                <span>Amount (₹)</span>
               </Label>
               <Input
                 id="amount"
@@ -252,7 +257,7 @@ const ExpenseForm: React.FC<ExpenseFormProps> = ({
                       </Label>
                       {formData.splitBetween.includes(member.id) && (
                         <span className="text-sm text-muted-foreground">
-                          ${(parseFloat(formData.amount || '0') / formData.splitBetween.length).toFixed(2)}
+                          ₹{(parseFloat(formData.amount || '0') / formData.splitBetween.length).toFixed(2)}
                         </span>
                       )}
                     </div>

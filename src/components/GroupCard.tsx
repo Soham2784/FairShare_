@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { Users, DollarSign, Calendar, MoreHorizontal, Trash2, Copy } from 'lucide-react';
+import { Users, IndianRupee, Calendar, MoreHorizontal, Trash2, Copy } from 'lucide-react';
 import { Group } from '@/types';
 import { useToast } from '@/hooks/use-toast';
 
@@ -18,11 +18,13 @@ interface GroupCardProps {
 
 const GroupCard: React.FC<GroupCardProps> = ({ group, balance, onSelect, onDelete, currentUserId }) => {
   const { toast } = useToast();
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat('en-US', {
+  const formatCurrency = (amountUsd: number) => {
+    // Database stores USD, convert to INR for display
+    const amountInr = amountUsd * 83.0;
+    return new Intl.NumberFormat('en-IN', {
       style: 'currency',
-      currency: group.currency || 'USD',
-    }).format(amount);
+      currency: 'INR',
+    }).format(amountInr);
   };
 
   const getBalanceColor = (balance: number) => {
@@ -115,7 +117,7 @@ const GroupCard: React.FC<GroupCardProps> = ({ group, balance, onSelect, onDelet
         <div className="space-y-2">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-1 text-muted-foreground">
-              <DollarSign className="h-4 w-4" />
+              <IndianRupee className="h-4 w-4" />
               <span>Total expenses</span>
             </div>
             <span className="font-semibold">{formatCurrency(group.totalExpenses)}</span>

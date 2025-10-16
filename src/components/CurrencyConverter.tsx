@@ -14,7 +14,7 @@ import {
   RefreshCw,
   AlertCircle,
   CheckCircle,
-  DollarSign
+  IndianRupee
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
@@ -32,11 +32,11 @@ interface CurrencyConverterProps {
 
 const CurrencyConverter: React.FC<CurrencyConverterProps> = ({ 
   onCurrencyChange, 
-  defaultCurrency = 'USD' 
+  defaultCurrency = 'INR' 
 }) => {
   const { toast } = useToast();
   const [baseCurrency, setBaseCurrency] = useState(defaultCurrency);
-  const [targetCurrency, setTargetCurrency] = useState('EUR');
+  const [targetCurrency, setTargetCurrency] = useState('USD');
   const [amount, setAmount] = useState<number>(100);
   const [convertedAmount, setConvertedAmount] = useState<number>(0);
   const [rates, setRates] = useState<CurrencyRate[]>([]);
@@ -45,40 +45,45 @@ const CurrencyConverter: React.FC<CurrencyConverterProps> = ({
 
   // Popular currencies for travel
   const popularCurrencies: CurrencyRate[] = [
-    { code: 'USD', name: 'US Dollar', rate: 1, symbol: '$' },
-    { code: 'EUR', name: 'Euro', rate: 0.85, symbol: '€' },
-    { code: 'GBP', name: 'British Pound', rate: 0.73, symbol: '£' },
-    { code: 'JPY', name: 'Japanese Yen', rate: 110.0, symbol: '¥' },
-    { code: 'AUD', name: 'Australian Dollar', rate: 1.35, symbol: 'A$' },
-    { code: 'CAD', name: 'Canadian Dollar', rate: 1.25, symbol: 'C$' },
-    { code: 'CHF', name: 'Swiss Franc', rate: 0.92, symbol: 'CHF' },
-    { code: 'CNY', name: 'Chinese Yuan', rate: 6.45, symbol: '¥' },
-    { code: 'INR', name: 'Indian Rupee', rate: 74.5, symbol: '₹' },
-    { code: 'THB', name: 'Thai Baht', rate: 33.2, symbol: '฿' },
-    { code: 'MXN', name: 'Mexican Peso', rate: 20.1, symbol: '$' },
-    { code: 'BRL', name: 'Brazilian Real', rate: 5.2, symbol: 'R$' },
-    { code: 'SGD', name: 'Singapore Dollar', rate: 1.35, symbol: 'S$' },
-    { code: 'HKD', name: 'Hong Kong Dollar', rate: 7.8, symbol: 'HK$' },
-    { code: 'NZD', name: 'New Zealand Dollar', rate: 1.42, symbol: 'NZ$' }
+    { code: 'INR', name: 'Indian Rupee', rate: 1, symbol: '₹' },
+    { code: 'USD', name: 'US Dollar', rate: 0.012, symbol: '$' },
+    { code: 'EUR', name: 'Euro', rate: 0.011, symbol: '€' },
+    { code: 'GBP', name: 'British Pound', rate: 0.0094, symbol: '£' },
+    { code: 'JPY', name: 'Japanese Yen', rate: 1.8, symbol: '¥' },
+    { code: 'AUD', name: 'Australian Dollar', rate: 0.019, symbol: 'A$' },
+    { code: 'CAD', name: 'Canadian Dollar', rate: 0.017, symbol: 'C$' },
+    { code: 'CHF', name: 'Swiss Franc', rate: 0.011, symbol: 'CHF' },
+    { code: 'CNY', name: 'Chinese Yuan', rate: 0.087, symbol: '¥' },
+    { code: 'THB', name: 'Thai Baht', rate: 0.42, symbol: '฿' },
+    { code: 'MXN', name: 'Mexican Peso', rate: 0.24, symbol: '$' },
+    { code: 'BRL', name: 'Brazilian Real', rate: 0.063, symbol: 'R$' },
+    { code: 'SGD', name: 'Singapore Dollar', rate: 0.016, symbol: 'S$' },
+    { code: 'HKD', name: 'Hong Kong Dollar', rate: 0.094, symbol: 'HK$' },
+    { code: 'NZD', name: 'New Zealand Dollar', rate: 0.020, symbol: 'NZ$' }
   ];
 
   useEffect(() => {
-    // Simulate fetching live rates (in production, this would call a real API)
     const fetchRates = async () => {
       setIsLoading(true);
-      
-      // Simulate API delay
-      await new Promise(resolve => setTimeout(resolve, 1000));
-      
-      // Add some random fluctuation to simulate live rates
-      const updatedRates = popularCurrencies.map(currency => ({
-        ...currency,
-        rate: currency.rate * (0.95 + Math.random() * 0.1) // ±5% variation
-      }));
-      
-      setRates(updatedRates);
-      setLastUpdated(new Date());
-      setIsLoading(false);
+      try {
+        const res = await fetch(`https://api.exchangerate.host/latest?base=INR`);
+        const json = await res.json();
+        const inrRates = json?.rates || {};
+        const updatedRates = popularCurrencies.map(currency => ({
+          ...currency,
+          rate: currency.code === 'INR' ? 1 : (inrRates[currency.code] || currency.rate)
+        }));
+        setRates(updatedRates);
+      } catch {
+        const updatedRates = popularCurrencies.map(currency => ({
+          ...currency,
+          rate: currency.rate * (0.98 + Math.random() * 0.04)
+        }));
+        setRates(updatedRates);
+      } finally {
+        setLastUpdated(new Date());
+        setIsLoading(false);
+      }
     };
 
     fetchRates();
@@ -101,23 +106,22 @@ const CurrencyConverter: React.FC<CurrencyConverterProps> = ({
 
   const handleRefreshRates = async () => {
     setIsLoading(true);
-    
-    // Simulate API call
-    await new Promise(resolve => setTimeout(resolve, 1000));
-    
-    const updatedRates = rates.map(currency => ({
-      ...currency,
-      rate: currency.rate * (0.98 + Math.random() * 0.04) // ±2% variation
-    }));
-    
-    setRates(updatedRates);
-    setLastUpdated(new Date());
-    setIsLoading(false);
-    
-    toast({
-      title: "Rates Updated",
-      description: "Currency exchange rates have been refreshed",
-    });
+    try {
+      const res = await fetch(`https://api.exchangerate.host/latest?base=${baseCurrency}`);
+      const json = await res.json();
+      const baseRates = json?.rates || {};
+      const updatedRates = rates.map(currency => ({
+        ...currency,
+        rate: currency.code === baseCurrency ? 1 : (baseRates[currency.code] || currency.rate)
+      }));
+      setRates(updatedRates);
+      toast({ title: 'Rates Updated', description: 'Live exchange rates have been refreshed' });
+    } catch {
+      toast({ title: 'Using cached rates', description: 'Failed to fetch live rates' });
+    } finally {
+      setLastUpdated(new Date());
+      setIsLoading(false);
+    }
   };
 
   const formatCurrency = (amount: number, currency: string) => {
@@ -259,7 +263,7 @@ const CurrencyConverter: React.FC<CurrencyConverterProps> = ({
           {/* Exchange Rate Info */}
           {rates.length > 0 && (
             <Alert>
-              <DollarSign className="h-4 w-4" />
+              <IndianRupee className="h-4 w-4" />
               <AlertDescription>
                 <div className="flex items-center justify-between">
                   <span>
@@ -283,7 +287,7 @@ const CurrencyConverter: React.FC<CurrencyConverterProps> = ({
         <CardContent>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {rates.slice(0, 6).map(currency => {
-              if (currency.code === 'USD') return null;
+              if (currency.code === 'INR') return null;
               
               const rate = currency.rate;
               const previousRate = currency.rate * 1.001; // Simulate previous rate
